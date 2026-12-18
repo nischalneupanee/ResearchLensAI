@@ -134,6 +134,180 @@ export interface PaginatedChunksResponse {
   offset: number;
 }
 
+export interface EmbeddingStatus {
+  document_id: string;
+  version_id: string;
+  embedding_model: string;
+  embedding_dimensions: number;
+  embedding_status: string;
+  embedding_error: string | null;
+  total_chunks: number;
+  embedded_chunks: number;
+  failed_chunks: number;
+}
+
+export interface VerifiedCitation {
+  document_id: string;
+  document_title: string;
+  document_version_id: string;
+  chunk_id: string;
+  section_name: string;
+  page_start: number;
+  page_end: number;
+  page_number: number;
+  quote: string;
+}
+
+export interface VerifiedFact {
+  statement: string;
+  citations: VerifiedCitation[];
+}
+
+export interface EvidencePassage {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  document_version_id: string;
+  section_name: string;
+  page_start: number;
+  page_end: number;
+  content: string;
+  dense_score: number | null;
+  lexical_score: number | null;
+  rrf_score: number;
+}
+
+export interface QAAnswerResponse {
+  thread_id: string;
+  message_id: string;
+  analysis_run_id: string;
+  question: string;
+  answer_summary: string;
+  source_supported_facts: VerifiedFact[];
+  interpretation: string | null;
+  insufficient_evidence: boolean;
+  citations: VerifiedCitation[];
+  supporting_evidence: EvidencePassage[];
+}
+
+export interface ComparisonSource {
+  document_id: string;
+  document_version_id: string;
+  document_title: string;
+  position: number;
+}
+
+export interface ComparisonCell {
+  dimension_key: string;
+  dimension_label: string;
+  status: string;
+  summary: string;
+  evidence: Array<{
+    document_id: string;
+    document_version_id: string;
+    document_title: string;
+    chunk_id: string;
+    page_number: number;
+    quote: string;
+    quote_verified: boolean;
+  }>;
+}
+
+export interface ComparisonRecord {
+  id: string;
+  title: string;
+  library_id: string | null;
+  analysis_run_id: string | null;
+  status: string;
+  sources: ComparisonSource[];
+  dimensions: Array<{ key: string; label: string }>;
+  matrix_data: Record<string, Record<string, ComparisonCell>>;
+  synthesis_data: {
+    shared_objectives?: string[];
+    common_methodologies?: string[];
+    methodological_differences?: string[];
+    dataset_and_setup_differences?: string[];
+    findings_comparison?: string[];
+    reported_limitations?: string[];
+    inconsistencies?: string[];
+    further_investigation?: string[];
+    evidence_limitations_note?: string | null;
+  };
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutlineItem {
+  heading: string;
+  description: string;
+  focus_document_ids: string[];
+}
+
+export interface LiteratureReviewSection {
+  id: string;
+  section_order: number;
+  heading: string;
+  content: string;
+  citations_json: Array<{
+    document_id: string;
+    document_title: string;
+    page_number: number;
+    quote: string;
+    quote_verified?: boolean;
+  }>;
+  is_user_edited: boolean;
+  updated_at: string;
+}
+
+export interface LiteratureReviewSource {
+  document_id: string;
+  document_version_id: string;
+  document_title: string;
+  authors_json: string[];
+  publication_year: number | null;
+  venue: string | null;
+  position: number;
+}
+
+export interface AuditFinding {
+  severity: "error" | "warning";
+  category: string;
+  section_heading: string;
+  message: string;
+  check_type: "deterministic" | "semantic_llm";
+}
+
+export interface LiteratureReviewRecord {
+  id: string;
+  title: string;
+  library_id: string | null;
+  analysis_run_id: string | null;
+  topic: string;
+  research_question: string;
+  scope_notes: string | null;
+  target_length: "short" | "medium" | "comprehensive";
+  status: string;
+  sources: LiteratureReviewSource[];
+  outline_json: OutlineItem[];
+  evidence_count: number;
+  sections: LiteratureReviewSection[];
+  grounding_audit_json: {
+    passed?: boolean;
+    deterministic_checks_run?: string[];
+    semantic_review_performed?: boolean;
+    total_sections_audited?: number;
+    total_citations_checked?: number;
+    valid_reference_count?: number;
+    quote_verified_count?: number;
+    findings?: AuditFinding[];
+    limitation_note?: string;
+  };
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -167,10 +341,42 @@ export function clearStoredTokens() {
   localStorage.removeItem(REFRESH_KEY);
 }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefreshTokens(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  const { refreshToken } = getStoredTokens();
+  if (!refreshToken) return false;
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) {
+        clearStoredTokens();
+        return false;
+      }
+      const data = (await res.json()) as AuthResponse;
+      setStoredTokens(data.access_token, data.refresh_token);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  auth = true
+  auth = true,
+  allowRetry = true
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body && !(options.body instanceof FormData)) {
@@ -187,6 +393,13 @@ async function request<T>(
     ...options,
     headers,
   });
+
+  if (res.status === 401 && auth && allowRetry) {
+    const refreshed = await tryRefreshTokens();
+    if (refreshed) {
+      return request<T>(path, options, auth, false);
+    }
+  }
 
   if (res.status === 204) {
     return undefined as T;
@@ -341,4 +554,113 @@ export const api = {
 
   deleteDocument: (documentId: string) =>
     request<void>(`/documents/${documentId}`, { method: "DELETE" }),
+
+  getEmbeddingStatus: (documentId: string) =>
+    request<EmbeddingStatus>(`/documents/${documentId}/embeddings/status`),
+
+  retryEmbeddings: (documentId: string) =>
+    request<{ status: string }>(`/documents/${documentId}/embeddings/retry`, {
+      method: "POST",
+    }),
+
+  askQuestion: (payload: {
+    library_id: string;
+    question: string;
+    document_ids?: string[];
+    thread_id?: string;
+  }) =>
+    request<QAAnswerResponse>("/qa/ask", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listComparisons: () => request<ComparisonRecord[]>("/comparisons"),
+
+  createComparison: (payload: {
+    title: string;
+    library_id?: string;
+    document_ids: string[];
+    run_immediately?: boolean;
+  }) =>
+    request<ComparisonRecord>("/comparisons", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteComparison: (id: string) =>
+    request<void>(`/comparisons/${id}`, { method: "DELETE" }),
+
+  listLiteratureReviews: () =>
+    request<LiteratureReviewRecord[]>("/literature-reviews"),
+
+  createLiteratureReview: (payload: {
+    title: string;
+    library_id?: string;
+    document_ids: string[];
+    topic: string;
+    research_question: string;
+    scope_notes?: string;
+    target_length?: "short" | "medium" | "comprehensive";
+  }) =>
+    request<LiteratureReviewRecord>("/literature-reviews", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  generateReviewOutline: (id: string) =>
+    request<LiteratureReviewRecord>(`/literature-reviews/${id}/outline`, {
+      method: "POST",
+    }),
+
+  updateReviewOutline: (id: string, outline: OutlineItem[]) =>
+    request<LiteratureReviewRecord>(`/literature-reviews/${id}/outline`, {
+      method: "PUT",
+      body: JSON.stringify({ outline }),
+    }),
+
+  draftReviewSection: (id: string, sectionIndex: number) =>
+    request<LiteratureReviewRecord>(
+      `/literature-reviews/${id}/sections/${sectionIndex}/draft`,
+      { method: "POST" }
+    ),
+
+  updateReviewSection: (
+    id: string,
+    sectionId: string,
+    payload: { heading?: string; content: string }
+  ) =>
+    request<LiteratureReviewRecord>(
+      `/literature-reviews/${id}/sections/${sectionId}`,
+      { method: "PUT", body: JSON.stringify(payload) }
+    ),
+
+  auditLiteratureReview: (id: string) =>
+    request<LiteratureReviewRecord>(`/literature-reviews/${id}/audit`, {
+      method: "POST",
+    }),
+
+  deleteLiteratureReview: (id: string) =>
+    request<void>(`/literature-reviews/${id}`, { method: "DELETE" }),
 };
+
+export async function downloadAuthenticatedExport(
+  urlPath: string,
+  fallbackFilename: string
+): Promise<void> {
+  const { accessToken } = getStoredTokens();
+  const headers: HeadersInit = {};
+  if (accessToken) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
+  }
+  const res = await fetch(`${API_BASE}${urlPath}`, { headers });
+  if (!res.ok) {
+    throw new ApiError(res.status, "EXPORT_FAILED", "Export failed.");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fallbackFilename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

@@ -204,4 +204,188 @@ describe("ResearchLens AI M1 & M2 routing, auth, and document workflows", () => 
       expect(screen.getByText(/Extracted Chunks \(1\)/i)).toBeInTheDocument();
     });
   });
+
+  it("renders grounded Q&A answer and jumps PDF viewer when clicking a citation", async () => {
+    localStorage.setItem("rl_access_token", "acc-123");
+    localStorage.setItem("rl_refresh_token", "ref-123");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            email: "ada@example.edu",
+            full_name: "Ada Lovelace",
+            is_active: true,
+            created_at: "2026-12-18T00:00:00Z",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/api/v1/documents/doc-1")) {
+        return new Response(
+          JSON.stringify({
+            id: "doc-1",
+            library_id: "lib-1",
+            title: "Attention Is All You Need",
+            short_citation: null,
+            authors: ["Vaswani et al."],
+            publication_year: null,
+            venue: null,
+            current_version_id: "ver-1",
+            created_at: "2026-12-18T00:00:00Z",
+            updated_at: "2026-12-18T00:00:00Z",
+            latest_version: {
+              id: "ver-1",
+              document_id: "doc-1",
+              version_number: 1,
+              original_filename: "attention.pdf",
+              file_size_bytes: 1024,
+              sha256_hash: "abc",
+              page_count: 15,
+              embedding_model: "openai/text-embedding-3-small",
+              embedding_dimensions: 1536,
+              status: "completed",
+              error_code: null,
+              error_message: null,
+              pdf_metadata: {},
+              inferred_title: "Attention Is All You Need",
+              inferred_abstract: null,
+              processing_started_at: null,
+              processing_completed_at: null,
+              created_at: "2026-12-18T00:00:00Z",
+            },
+            latest_job: null,
+            chunk_count: 1,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/api/v1/documents/doc-1/chunks")) {
+        return new Response(
+          JSON.stringify({ items: [], total: 0, limit: 30, offset: 0 }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/api/v1/documents/doc-1/embeddings/status")) {
+        return new Response(
+          JSON.stringify({
+            document_id: "doc-1",
+            version_id: "ver-1",
+            embedding_model: "openai/text-embedding-3-small",
+            embedding_dimensions: 1536,
+            embedding_status: "completed",
+            embedding_error: null,
+            total_chunks: 1,
+            embedded_chunks: 1,
+            failed_chunks: 0,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/api/v1/documents/doc-1/file")) {
+        return new Response(new Uint8Array([37, 80, 68, 70, 45]), {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        });
+      }
+      if (url.endsWith("/api/v1/qa/ask")) {
+        return new Response(
+          JSON.stringify({
+            thread_id: "th-1",
+            message_id: "msg-1",
+            analysis_run_id: "run-1",
+            question: "What optimizer was used?",
+            answer_summary: "The Adam optimizer was used.",
+            source_supported_facts: [
+              {
+                statement: "Training used the Adam optimizer.",
+                citations: [
+                  {
+                    document_id: "doc-1",
+                    document_title: "Attention Is All You Need",
+                    document_version_id: "ver-1",
+                    chunk_id: "ch-2",
+                    section_name: "Experiments",
+                    page_start: 2,
+                    page_end: 2,
+                    page_number: 2,
+                    quote: "We used the Adam optimizer",
+                  },
+                ],
+              },
+            ],
+            interpretation: null,
+            insufficient_evidence: false,
+            citations: [],
+            supporting_evidence: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    renderAt("/documents/doc-1");
+    await waitFor(() => {
+      expect(screen.getByText(/Page 1 of 2/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/Ask a specific research question/i),
+      { target: { value: "What optimizer was used?" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Ask$/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Training used the Adam optimizer./i)
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Attention Is All You Need, p\. 2/i })
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Page 2 of 2/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders Comparison and Literature Review navigation routes when authenticated", async () => {
+    localStorage.setItem("rl_access_token", "acc-123");
+    localStorage.setItem("rl_refresh_token", "ref-123");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            email: "ada@example.edu",
+            full_name: "Ada Lovelace",
+            is_active: true,
+            created_at: "2026-12-18T00:00:00Z",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/api/v1/libraries") || url.endsWith("/api/v1/comparisons") || url.endsWith("/api/v1/literature-reviews")) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    renderAt("/comparisons");
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: /Multi-Paper Comparison/i })
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Literature Review Studio/i)).toBeInTheDocument();
+    });
+  });
 });

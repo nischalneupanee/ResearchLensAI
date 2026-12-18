@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, status
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit_auth
 from app.modules.auth.dependencies import get_current_user, get_redis_client
 from app.modules.auth.models import User
 from app.modules.auth.repository import UserRepository
@@ -25,7 +26,12 @@ def _get_auth_service(
     return AuthService(UserRepository(db), redis_client=redis_client)
 
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_auth())],
+)
 async def register(
     payload: RegisterRequest,
     service: AuthService = Depends(_get_auth_service),
@@ -37,7 +43,12 @@ async def register(
     )
 
 
-@router.post("/login", response_model=AuthResponse, status_code=status.HTTP_200_OK)
+@router.post(
+    "/login",
+    response_model=AuthResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(rate_limit_auth())],
+)
 async def login(
     payload: LoginRequest,
     service: AuthService = Depends(_get_auth_service),

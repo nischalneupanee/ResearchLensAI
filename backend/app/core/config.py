@@ -56,6 +56,26 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = 75
     chunk_min_tokens: int = 40
 
+    # Embeddings & Hybrid Retrieval (M3)
+    embedding_batch_size: int = 64
+    retrieval_dense_top_k: int = 20
+    retrieval_lexical_top_k: int = 20
+    retrieval_final_top_k: int = 8
+    retrieval_rrf_k: int = 60
+    retrieval_min_dense_similarity: float = 0.20
+    retrieval_min_lexical_rank: float = 0.01
+
+    # Comparison & Literature Review (M4)
+    comparison_min_papers: int = 2
+    comparison_max_papers: int = 5
+    literature_review_min_papers: int = 2
+    literature_review_max_papers: int = 8
+
+    # Rate Limiting (M5)
+    rate_limit_enabled: bool = True
+    rate_limit_auth_per_minute: int = 30
+    rate_limit_ai_per_minute: int = 20
+
     @property
     def max_upload_size_bytes(self) -> int:
         return self.max_upload_size_mb * 1024 * 1024

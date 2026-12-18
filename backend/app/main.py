@@ -11,8 +11,12 @@ from app.core.database import get_db
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.modules.auth.router import router as auth_router
+from app.modules.comparison.router import router as comparison_router
 from app.modules.documents.router import router as documents_router
+from app.modules.embeddings.router import router as embeddings_router
 from app.modules.libraries.router import router as libraries_router
+from app.modules.literature_review.router import router as literature_review_router
+from app.modules.qa.router import router as qa_router
 
 logger = structlog.get_logger(__name__)
 
@@ -92,6 +96,10 @@ def create_app() -> FastAPI:
     api_v1.include_router(auth_router)
     api_v1.include_router(libraries_router)
     api_v1.include_router(documents_router)
+    api_v1.include_router(embeddings_router)
+    api_v1.include_router(qa_router)
+    api_v1.include_router(comparison_router)
+    api_v1.include_router(literature_review_router)
     app.include_router(api_v1)
 
     return app

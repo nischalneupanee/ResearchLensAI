@@ -35,7 +35,11 @@ async def db_session(test_db_url: str):
 
 
 @pytest.fixture
-async def client(db_session: AsyncSession):
+async def client(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
     app = create_app()
 
     async def _override_get_db():
