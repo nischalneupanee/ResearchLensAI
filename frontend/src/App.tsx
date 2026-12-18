@@ -4,10 +4,12 @@ import { AuthProvider } from "@/features/auth/AuthContext";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { ComparisonsPage } from "@/features/comparison/ComparisonsPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { DocumentDetailPage } from "@/features/documents/DocumentDetailPage";
 import { LibrariesPage } from "@/features/libraries/LibrariesPage";
 import { LibraryDetailPage } from "@/features/libraries/LibraryDetailPage";
+import { LiteratureReviewsPage } from "@/features/literature-review/LiteratureReviewsPage";
 
 export function AppRoutes() {
   return (
@@ -21,6 +23,8 @@ export function AppRoutes() {
           <Route path="/libraries" element={<LibrariesPage />} />
           <Route path="/libraries/:libraryId" element={<LibraryDetailPage />} />
           <Route path="/documents/:documentId" element={<DocumentDetailPage />} />
+          <Route path="/comparisons" element={<ComparisonsPage />} />
+          <Route path="/literature-reviews" element={<LiteratureReviewsPage />} />
         </Route>
       </Route>
 

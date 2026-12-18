@@ -1,4 +1,11 @@
-import { BookOpen, LayoutDashboard, Library as LibraryIcon, LogOut } from "lucide-react";
+import {
+  BookOpen,
+  FileSpreadsheet,
+  LayoutDashboard,
+  Library as LibraryIcon,
+  LogOut,
+  ScrollText,
+} from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -41,6 +48,14 @@ export function AppShell() {
           <NavLink to="/libraries" className={navLinkClass}>
             <LibraryIcon className="h-4 w-4" />
             Research Libraries
+          </NavLink>
+          <NavLink to="/comparisons" className={navLinkClass}>
+            <FileSpreadsheet className="h-4 w-4" />
+            Paper Comparison
+          </NavLink>
+          <NavLink to="/literature-reviews" className={navLinkClass}>
+            <ScrollText className="h-4 w-4" />
+            Literature Review Studio
           </NavLink>
         </nav>
 

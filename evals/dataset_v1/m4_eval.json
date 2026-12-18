@@ -1,0 +1,37 @@
+{
+  "dataset_version": "m4_v1.0",
+  "description": "Manually grounded evaluation cases for Multi-Paper Comparison (13 dimensions, missing-info preservation, conflicting findings) and Literature Review Grounding Audit.",
+  "comparison_cases": [
+    {
+      "id": "comp_2_papers_missing_fields",
+      "description": "Two-paper comparison where Paper B omits sample size and future work, and Paper A reports metrics.",
+      "expected_statuses": ["Reported in source", "Not reported", "Unable to determine from the supplied text"]
+    },
+    {
+      "id": "comp_contradictory_findings",
+      "description": "Contradictory reported findings across two papers on chunking strategy effectiveness."
+    },
+    {
+      "id": "comp_invalid_citation_downgrade",
+      "description": "LLM claims Reported in source with an invalid chunk_id; deterministic validator downgrades to Unable to determine from the supplied text."
+    }
+  ],
+  "literature_review_cases": [
+    {
+      "id": "lit_missing_citations",
+      "description": "Drafted section without citations triggers missing_citations error in grounding audit."
+    },
+    {
+      "id": "lit_external_source_reference",
+      "description": "Reference pointing outside the selected paper collection triggers invalid_source_reference / external_source_reference error."
+    },
+    {
+      "id": "lit_unverified_quantitative_claim",
+      "description": "Quantitative claim (e.g., 92% accuracy) without quote-verified citation triggers warning."
+    },
+    {
+      "id": "lit_missing_bibliographic_metadata",
+      "description": "Exported Markdown and DOCX preserve 'Authors not reported' / 'Year not reported' rather than fabricating metadata."
+    }
+  ]
+}

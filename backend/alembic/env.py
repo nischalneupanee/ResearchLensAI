@@ -13,6 +13,13 @@ from app.modules.documents.models import (  # noqa: F401
     DocumentVersion,
     ProcessingJob,
 )
+from app.modules.qa.models import AnalysisRun, QAMessage, QAThread  # noqa: F401
+from app.modules.comparison.models import Comparison, ComparisonSource  # noqa: F401
+from app.modules.literature_review.models import (  # noqa: F401
+    LiteratureReview,
+    LiteratureReviewSection,
+    LiteratureReviewSource,
+)
 
 config = context.config
 if config.config_file_name is not None:
