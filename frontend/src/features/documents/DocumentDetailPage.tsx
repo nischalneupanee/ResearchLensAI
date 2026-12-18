@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   api,
   ApiError,
   type DocumentChunk,
   type DocumentDetail,
+  type EmbeddingStatus,
 } from "@/api/client";
 import { PdfViewer } from "@/components/pdf/PdfViewer";
 import { Alert } from "@/components/ui/alert";
@@ -18,11 +19,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ResearchQAPanel } from "@/features/qa/ResearchQAPanel";
 
 export function DocumentDetailPage() {
   const { documentId } = useParams<{ documentId: string }>();
+  const [searchParams] = useSearchParams();
+  const initialPage = Number(searchParams.get("page") || "1") || 1;
+  const [targetPage, setTargetPage] = useState<number>(initialPage);
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
+  const [embStatus, setEmbStatus] = useState<EmbeddingStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,8 +38,12 @@ export function DocumentDetailPage() {
       const detail = await api.getDocument(documentId);
       setDoc(detail);
       if (detail.latest_version?.status === "completed") {
-        const chunkPage = await api.listDocumentChunks(documentId, 30, 0);
+        const [chunkPage, emb] = await Promise.all([
+          api.listDocumentChunks(documentId, 30, 0),
+          api.getEmbeddingStatus(documentId).catch(() => null),
+        ]);
         setChunks(chunkPage.items);
+        setEmbStatus(emb);
       }
       setError(null);
     } catch (err) {
@@ -143,9 +153,70 @@ export function DocumentDetailPage() {
         <PdfViewer
           documentId={doc.id}
           filename={ver?.original_filename || "paper.pdf"}
+          targetPage={targetPage}
         />
 
         <div className="space-y-6">
+          {ver?.status === "completed" && (
+            <ResearchQAPanel
+              libraryId={doc.library_id}
+              documentIds={[doc.id]}
+              onCitationClick={(cit) => setTargetPage(cit.page_number)}
+            />
+          )}
+
+          {embStatus && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div>
+                  <CardTitle className="text-sm">Embedding Status</CardTitle>
+                  <CardDescription className="text-xs">
+                    {embStatus.embedding_model} ({embStatus.embedding_dimensions}d)
+                  </CardDescription>
+                </div>
+                <Badge
+                  variant={
+                    embStatus.embedding_status === "completed"
+                      ? "emerald"
+                      : embStatus.embedding_status === "failed"
+                        ? "rose"
+                        : "amber"
+                  }
+                >
+                  {embStatus.embedded_chunks}/{embStatus.total_chunks} embedded
+                </Badge>
+              </CardHeader>
+              {embStatus.embedding_error && (
+                <CardContent className="pt-0 space-y-2">
+                  <p className="text-xs text-rose-700">
+                    {embStatus.embedding_error}
+                  </p>
+                </CardContent>
+              )}
+              {(embStatus.embedding_status === "failed" ||
+                embStatus.embedding_status === "pending") && (
+                <CardContent className="pt-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      await api.retryEmbeddings(doc.id).catch((err) => {
+                        setError(
+                          err instanceof ApiError
+                            ? err.message
+                            : "Embedding retry failed."
+                        );
+                      });
+                      await loadDocument();
+                    }}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry Embeddings
+                  </Button>
+                </CardContent>
+              )}
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Extracted Metadata</CardTitle>

@@ -11,9 +11,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 interface PdfViewerProps {
   documentId: string;
   filename: string;
+  targetPage?: number;
 }
 
-export function PdfViewer({ documentId, filename }: PdfViewerProps) {
+export function PdfViewer({ documentId, filename, targetPage }: PdfViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -56,6 +57,13 @@ export function PdfViewer({ documentId, filename }: PdfViewerProps) {
       cancelled = true;
     };
   }, [documentId]);
+
+  useEffect(() => {
+    if (targetPage && numPages > 0) {
+      const clamped = Math.min(Math.max(1, targetPage), numPages);
+      setPageNumber(clamped);
+    }
+  }, [targetPage, numPages]);
 
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;

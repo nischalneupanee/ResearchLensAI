@@ -9,7 +9,10 @@ celery_app = Celery(
     "researchlens",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["app.modules.ingestion.tasks"],
+    include=[
+        "app.modules.ingestion.tasks",
+        "app.modules.embeddings.tasks",
+    ],
 )
 
 celery_app.conf.update(

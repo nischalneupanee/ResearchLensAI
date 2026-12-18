@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ResearchQAPanel } from "@/features/qa/ResearchQAPanel";
 
 const MAX_CLIENT_UPLOAD_MB = 50;
 
@@ -235,6 +236,9 @@ export function LibraryDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {documents.some((d) => d.latest_version_status === "completed") &&
+        libraryId && <ResearchQAPanel libraryId={libraryId} />}
 
       <Card>
         <CardHeader>

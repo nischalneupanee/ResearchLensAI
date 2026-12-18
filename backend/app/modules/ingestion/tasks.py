@@ -166,6 +166,18 @@ def process_document_version_sync(
             page_count=extraction.page_count,
             chunk_count=len(chunks),
         )
+        # Trigger M3 asynchronous embedding if EMBEDDING_API_KEY is configured
+        if get_settings().embedding_api_key:
+            try:
+                from app.modules.embeddings.tasks import embed_document_version_task
+
+                embed_document_version_task.delay(str(version.id), force=False)
+            except Exception as emb_exc:
+                logger.warning(
+                    "embedding_enqueue_failed",
+                    version_id=str(version.id),
+                    error=str(emb_exc),
+                )
         return "completed"
 
     except PermanentPDFError as exc:
