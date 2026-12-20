@@ -17,4 +17,4 @@
 
 ## 3. Live Stack & Browser Verification
 - **Live Docker Stack E2E**: Verified directly against the running `postgres`, `redis`, `backend`, `worker`, and `frontend` containers (`LIVE_STACK_E2E_PASSED=true`, `FRONTEND_SERVING=true`), exercising registration, `/auth/me`, library creation, PDF upload, real Celery worker completion, chunk creation, PDF download, deletion, and logout/refresh revocation.
-- **Browser Automation Limitation**: Chrome DevTools remote debugging (`DevToolsActivePort`) was not enabled in the local environment, so automated live browser clicking/screenshots were not captured; UI flows are covered by the 5 Vitest + React Testing Library tests (`tsc --noEmit` + `vite build` passing).
+- **Headless Chrome UI Verification**: Verified live rendering at `http://localhost:5173` via headless Google Chrome CDP (`1440x900`) logged in as `demo@researchlens.ai`, capturing genuine screenshots in `docs/screenshots/` (`01-login.png` through `06-literature-review-studio.png`) including PDF.js canvas rendering, the 13-dimension comparison matrix, and the audited literature review studio.

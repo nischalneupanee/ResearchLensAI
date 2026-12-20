@@ -3,10 +3,16 @@
 ## What ResearchLens AI Does
 ResearchLens AI is an academic research paper intelligence platform that transforms uploaded PDFs into versioned, page-indexed evidence for grounded Q&A, 13-dimension multi-paper comparisons, and auditable literature reviews.
 
-## Starting the Application
+## Starting & Seeding the Application
 1. Configure `.env` from `.env.example` and set `CHAT_API_KEY`, `EMBEDDING_API_KEY`, and a strong `JWT_SECRET_KEY`.
 2. Start the stack: `docker compose up --build -d --wait`
-3. Open `http://localhost:5173`.
+3. Seed sample data:
+   ```bash
+   docker compose exec -T -e PYTHONPATH=/app backend python scripts/seed_demo.py
+   ```
+4. Open `http://localhost:5173` and sign in with:
+   - **Email**: `demo@researchlens.ai`
+   - **Password**: `ResearchLens2026!`
 
 ## Demonstration Sequence
 1. **Register & Sign In** at `/register` (Argon2id + JWT access/refresh tokens).

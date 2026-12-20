@@ -33,10 +33,26 @@ ResearchLens AI is an academic research paper intelligence platform that helps s
    ```
    The backend automatically runs `alembic upgrade head` on startup.
 
-3. **Access the application**:
+3. **Populate sample data (optional)**:
+   ```bash
+   docker compose exec -T -e PYTHONPATH=/app backend python scripts/seed_demo.py
+   ```
+   Creates a ready-to-explore demo workspace (`demo@researchlens.ai` / `ResearchLens2026!`) with 3 processed sample PDFs, a 13-dimension paper comparison, and an audited literature review.
+
+4. **Access the application**:
    - Frontend: `http://localhost:5173`
    - Backend OpenAPI Docs: `http://localhost:18000/docs`
    - Readiness check: `http://localhost:18000/ready`
+
+## Screenshots
+
+| Dashboard | Paper Workspace & PDF Viewer |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/02-dashboard.png) | ![Document Workspace](docs/screenshots/04-document-workspace.png) |
+
+| Multi-Paper Comparison Matrix | Literature Review Studio |
+| :---: | :---: |
+| ![Comparison Matrix](docs/screenshots/05-comparison-matrix.png) | ![Literature Review Studio](docs/screenshots/06-literature-review-studio.png) |
 
 ## Verification & Testing
 
